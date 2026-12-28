@@ -1,4 +1,4 @@
-package com.springboot.javaRealWorldPractice;
+package real.world.practice;
 
 import java.util.HashMap;
 import java.util.Map;

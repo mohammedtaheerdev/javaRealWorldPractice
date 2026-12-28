@@ -1,3 +1,5 @@
+package real.world.practice;
+
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -28,11 +30,13 @@ public class TicketBookingService {
         if(!shows.containsKey(showId) || shows.get(showId) <= 0) {
             return false;
         }
+        if(!isValidId(customerId)) {
+            return false;
+        }
         if(bookings.get(showId).contains(customerId)) {
             return false;
         }
         shows.put(showId, shows.get(showId) - 1);
-        bookings.putIfAbsent(showId, new HashSet<>());
         bookings.get(showId).add(customerId);
         return true;
     }
