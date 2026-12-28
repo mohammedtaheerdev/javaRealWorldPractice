@@ -3,6 +3,7 @@ package real.world.practices;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -15,46 +16,68 @@ public class TicketBookingParallelTest {
 
         TicketBookingService service = new TicketBookingService();
 
-        // Create two independent shows
         service.addShow("SHOW101", 1000);
         service.addShow("SHOW102", 1000);
 
+        int totalCustomers = 1000;
+
         ExecutorService executor = Executors.newFixedThreadPool(20);
+
+        // Counts how many workers are ready to start
+        CountDownLatch readyLatch = new CountDownLatch(20);
+
+        // Keeps workers waiting until the main thread releases them
+        CountDownLatch startLatch = new CountDownLatch(1);
 
         List<Future<Boolean>> show101Futures = new ArrayList<>();
         List<Future<Boolean>> show102Futures = new ArrayList<>();
 
-        long startTime = System.nanoTime();
+        for (int i = 1; i <= totalCustomers; i++) {
 
-        // Submit 1000 bookings for SHOW101
-        for (int i = 1; i <= 1000; i++) {
             String customerId = "CUSTOMER_A_" + i;
 
-            Future<Boolean> future = executor.submit(
-                () -> service.bookTicket("SHOW101", customerId)
-            );
+            Future<Boolean> future = executor.submit(() -> {
+
+                readyLatch.countDown();
+
+                startLatch.await();
+
+                return service.bookTicket("SHOW101", customerId);
+            });
 
             show101Futures.add(future);
         }
 
-        // Submit 1000 bookings for SHOW102
-        for (int i = 1; i <= 1000; i++) {
+        for (int i = 1; i <= totalCustomers; i++) {
+
             String customerId = "CUSTOMER_B_" + i;
 
-            Future<Boolean> future = executor.submit(
-                () -> service.bookTicket("SHOW102", customerId)
-            );
+            Future<Boolean> future = executor.submit(() -> {
+
+                readyLatch.countDown();
+
+                startLatch.await();
+
+                return service.bookTicket("SHOW102", customerId);
+            });
 
             show102Futures.add(future);
         }
 
-        executor.shutdown();
+        // Wait until all workers are ready
+        readyLatch.await();
 
-        // Count successful bookings
+        long startTime = System.nanoTime();
+
+        // Release all workers
+        startLatch.countDown();
+
         int show101Success = countSuccessfulBookings(show101Futures);
         int show102Success = countSuccessfulBookings(show102Futures);
 
         long endTime = System.nanoTime();
+
+        executor.shutdown();
 
         System.out.println("SHOW101 successful bookings: " + show101Success);
         System.out.println("SHOW102 successful bookings: " + show102Success);
