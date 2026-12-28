@@ -1,20 +1,16 @@
 package real.world.practice;
 
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+
+import real.world.practice.states.ShowState;
 
 public class TicketBookingService {
 
-    private Map<String, Integer> shows = new ConcurrentHashMap<>();
-
-    private Map<String, Object> showLocks = new ConcurrentHashMap<>();
-
-    private Map<String, Set<String>> bookings = new ConcurrentHashMap<>();
+    private final Map<String, ShowState> shows = new ConcurrentHashMap<>();
 
     public TicketBookingService() {
-        // TODO
+        
     }
 
     public void addShow(String showId, int totalSeats) {
@@ -24,62 +20,64 @@ public class TicketBookingService {
         if(!isValidId(showId)) {
             return;
         }
-        Object lock = showLocks.computeIfAbsent(showId, id -> new Object());
-        synchronized (lock) {
-            shows.computeIfAbsent(showId, id -> totalSeats);
-            bookings.computeIfAbsent(showId, id -> new HashSet<>());
-        }
+        ShowState show = shows.computeIfAbsent(showId, id -> new ShowState(totalSeats));
     }
 
     public boolean bookTicket(String showId, String customerId) {
-        Object sLock = showLocks.get(showId);
-        if (sLock == null) {
+        if(!isValidId(showId)) {
             return false;
         }
-        synchronized (sLock) {
-            if(!shows.containsKey(showId) || shows.get(showId) <= 0) {
+
+        ShowState show = shows.get(showId);
+        if (show == null) {
+            return false;
+        }
+        synchronized (show) {
+            if(show.availableSeats <= 0) {
                 return false;
             }
             if(!isValidId(customerId)) {
                 return false;
             }
-            if(bookings.get(showId).contains(customerId)) {
+            if(show.bookings.contains(customerId)) {
                 return false;
             }
-            shows.put(showId, shows.get(showId) - 1);
-            bookings.get(showId).add(customerId);
+            show.availableSeats--;
+            show.bookings.add(customerId);
             return true;
         }
     }
 
     public boolean cancelTicket(String showId, String customerId) {
-        Object sLock = showLocks.get(showId);
-        if (sLock == null) {
+        if(!isValidId(showId) || !isValidId(customerId)) {
             return false;
         }
-        synchronized (sLock) {
-            if(!shows.containsKey(showId)) {
+
+        ShowState show = shows.get(showId);
+        if (show == null) {
+            return false;
+        }
+        synchronized (show) {
+            if(!show.bookings.contains(customerId)) {
                 return false;
             }
-            if(!bookings.get(showId).contains(customerId)) {
-                return false;
-            }
-            shows.put(showId, shows.get(showId) + 1);
-            bookings.get(showId).remove(customerId);
+            show.availableSeats++;
+            show.bookings.remove(customerId);
             return true;
         }
     }
 
     public int availableSeats(String showId) {
-        Object sLock = showLocks.get(showId);
-        if (sLock == null) {
+        if(!isValidId(showId)) {
             return 0;
         }
-        synchronized (sLock) {
-            if(!shows.containsKey(showId)) {
-                return 0;
-            }
-            return shows.get(showId);
+
+        ShowState show = shows.get(showId);
+        if (show == null) {
+            return 0;
+        }
+        synchronized (show) {
+            return show.availableSeats;
         }
     }
 
