@@ -32,7 +32,8 @@ public class TicketBookingService {
         if (show == null) {
             return false;
         }
-        synchronized (show) {
+        show.lock.writeLock().lock();
+        try {
             if(show.availableSeats <= 0) {
                 return false;
             }
@@ -45,6 +46,8 @@ public class TicketBookingService {
             show.availableSeats--;
             show.bookings.add(customerId);
             return true;
+        } finally {
+            show.lock.writeLock().unlock();
         }
     }
 
@@ -57,13 +60,16 @@ public class TicketBookingService {
         if (show == null) {
             return false;
         }
-        synchronized (show) {
+        show.lock.writeLock().lock();
+        try {
             if(!show.bookings.contains(customerId)) {
                 return false;
             }
             show.availableSeats++;
             show.bookings.remove(customerId);
             return true;
+        } finally {
+            show.lock.writeLock().unlock();
         }
     }
 
@@ -76,8 +82,11 @@ public class TicketBookingService {
         if (show == null) {
             return 0;
         }
-        synchronized (show) {
+        show.lock.readLock().lock();
+        try {
             return show.availableSeats;
+        } finally {
+            show.lock.readLock().unlock();
         }
     }
 
